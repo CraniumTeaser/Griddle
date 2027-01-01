@@ -1,3 +1,4 @@
+
 // ==========================================
 // PUZZLE BANK
 // ==========================================
@@ -838,7 +839,7 @@ function fitCellText(cell) {
   if (!text) return;
 
   // Start with a readable font size.
-  // Only reduce it slightly for exceptionally long answers.
+  // Reduce it for longer answers when necessary.
   let size = 16;
 
   text.style.fontSize = `${size}px`;
@@ -848,7 +849,7 @@ function fitCellText(cell) {
       text.scrollWidth > cell.clientWidth - 12 ||
       text.scrollHeight > cell.clientHeight - 12
     ) &&
-    size > 12
+    size > 10
   ) {
     size -= 0.5;
     text.style.fontSize = `${size}px`;
@@ -928,6 +929,10 @@ grid.addEventListener("click", event => {
 function selectCell(row, column) {
   if (gameFinished || completedCells.has(cellKey(row, column))) return;
 
+  // Record the current page position before rebuilding the grid.
+  const currentScrollX = window.scrollX;
+  const currentScrollY = window.scrollY;
+
   startTimer();
 
   selectedCell = {row, column};
@@ -941,7 +946,16 @@ function selectCell(row, column) {
   showCurrentHint();
   renderGrid();
 
+  // Focus without allowing the browser to scroll to the input.
   answerInput.focus({preventScroll: true});
+
+  // Restore the original page position after the browser has
+  // completed the grid update and focus operation.
+  window.scrollTo(currentScrollX, currentScrollY);
+
+  requestAnimationFrame(() => {
+    window.scrollTo(currentScrollX, currentScrollY);
+  });
 }
 
 // ==========================================
