@@ -8,7 +8,7 @@ body {
   padding: 35px 20px;
   background: #edf0f3;
   color: #263241;
-  font-family: Arial, sans-serif;
+  font-family: "Nunito Sans", Arial, sans-serif;
   min-height: 100vh;
   overflow-x: hidden;
   position: relative;
@@ -88,6 +88,7 @@ body.theme-discovery::after {
 .game-container {
   position: relative;
   z-index: 1;
+  width: 100%;
   max-width: 1000px;
   margin: 0 auto;
   padding: 28px;
@@ -105,6 +106,7 @@ body.theme-discovery::after {
 
 .game-header h1 {
   margin: 0 0 8px;
+  font-family: "Cormorant Garamond", serif;
   font-size: 42px;
   letter-spacing: 4px;
   color: #35465b;
@@ -141,17 +143,27 @@ body.theme-discovery::after {
   font-size: 20px;
 }
 
-/* Grid */
+/* Grid layout */
 
 #grid-container {
   width: 100%;
-  overflow-x: hidden;
+  max-width: 100%;
+  overflow: hidden;
   margin-bottom: 25px;
 }
 
 #game-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.2fr) repeat(5, minmax(0, 1fr));
+
+  /* Narrower theme column, five equal answer columns */
+  grid-template-columns: 0.72fr repeat(5, 1fr);
+
+  /* Shorter theme heading row, five equal answer rows */
+  grid-template-rows: 0.42fr repeat(5, 1fr);
+
+  /* Keeps the five answer cells square */
+  aspect-ratio: 5.72 / 5.42;
+
   gap: 5px;
   width: 100%;
   min-width: 0;
@@ -164,9 +176,9 @@ body.theme-discovery::after {
   display: flex;
   justify-content: center;
   align-items: center;
-  min-height: 85px;
   min-width: 0;
-  padding: 7px;
+  min-height: 0;
+  padding: 5px;
   background: rgba(255, 255, 255, .96);
   color: #263241;
   border-radius: 6px;
@@ -191,34 +203,37 @@ body.theme-discovery::after {
   overflow-wrap: normal;
   word-break: keep-all;
   line-height: 1.15;
-  font-size: 15px !important;
+  font-size: 16px;
 }
 
 .cell.header-cell {
   background: rgba(225, 231, 238, .98);
   color: #596779;
   font-size: 13px;
-  line-height: 1.3;
+  line-height: 1.2;
   text-transform: uppercase;
   overflow-wrap: anywhere;
+  padding: 3px;
 }
 
 .corner-cell {
   flex-direction: column;
-  gap: 5px;
+  gap: 3px;
 }
 
 .timer-label {
-  font-size: 11px;
+  font-size: 10px;
   letter-spacing: 1px;
   color: #8994a1;
 }
 
 #timer {
-  font-size: 21px;
+  font-size: 19px;
   font-weight: bold;
   color: #657386;
 }
+
+/* Missing and completed cells */
 
 .cell.missing {
   background: rgba(248, 250, 252, .98);
@@ -562,26 +577,23 @@ button:disabled {
   }
 
   #game-grid {
-    width: 100%;
-    min-width: 0;
     gap: 3px;
     padding: 3px;
   }
 
   .cell {
-    min-height: 68px;
-    padding: 4px 2px;
+    padding: 3px 2px;
     font-size: 12px;
   }
 
   .cell.header-cell {
-    font-size: 11px;
-    padding: 4px 2px;
-    overflow-wrap: anywhere;
+    font-size: 10px;
+    padding: 2px;
+    line-height: 1.15;
   }
 
   .cell-answer {
-    font-size: 13px !important;
+    font-size: 13px;
   }
 
   .guess-tile {
