@@ -1,0 +1,96 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Griddle</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <main class="game-container">
+
+    <header class="game-header">
+      <h1>GRIDDLE</h1>
+      <p>Find the missing words. Complete the grid.</p>
+    </header>
+
+    <section class="game-info">
+      <div class="stat">
+        <span>INCORRECT GUESSES</span>
+        <strong id="incorrect-guesses">0</strong>
+      </div>
+
+      <div class="stat">
+        <span>HINTS USED</span>
+        <strong id="hints-used">0</strong>
+      </div>
+    </section>
+
+    <section id="grid-container">
+      <div id="game-grid"></div>
+    </section>
+
+    <section id="answer-panel">
+      <div id="selected-cell">Select a missing square to begin.</div>
+
+      <div class="guess-entry" id="guess-entry">
+        <div class="entry-tiles" id="entry-tiles"></div>
+        <input
+          id="answer-input"
+          type="text"
+          autocomplete="off"
+          autocapitalize="characters"
+          spellcheck="false"
+          aria-label="Enter your answer"
+        >
+      </div>
+
+      <div class="answer-buttons">
+        <button id="submit-answer">Submit answer</button>
+        <button id="hint-button">Get a hint</button>
+      </div>
+
+      <div id="hint-display"></div>
+      <div id="feedback"></div>
+    </section>
+
+    <section id="victory-screen" class="hidden">
+      <div class="victory-icon">★</div>
+      <h2>Grid complete!</h2>
+      <p id="victory-message"></p>
+
+      <div class="victory-stats">
+        <div class="victory-stat">
+          <div>TIME</div>
+          <strong id="final-time">00:00</strong>
+        </div>
+
+        <div class="victory-stat">
+          <div>GUESSES</div>
+          <strong id="final-guesses">0</strong>
+        </div>
+
+        <div class="victory-stat">
+          <div>INCORRECT</div>
+          <strong id="final-incorrect">0</strong>
+        </div>
+
+        <div class="victory-stat">
+          <div>HINTS</div>
+          <strong id="final-hints">0</strong>
+        </div>
+
+        <div class="victory-stat">
+          <div>STREAK</div>
+          <strong id="streak">1 day</strong>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
