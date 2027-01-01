@@ -1,4 +1,3 @@
-
 // ==========================================
 // PUZZLE BANK
 // ==========================================
@@ -148,6 +147,30 @@ const puzzleBank = [
       {row: 4, column: 1, accepted: ["COMPASS"]},
       {row: 4, column: 3, accepted: ["SAIL"]}
     ]
+  },
+  {
+    name: "Day 7",
+    rows: ["Architecture", "Music", "Astronomy", "Gardening", "Medicine"],
+    columns: ["People", "Equipment", "Actions", "Materials", "Places"],
+    answers: [
+      ["MASON", "DRAFTING TABLE", "DESIGN", "CONCRETE", "SKYSCRAPER"],
+      ["PIANIST", "METRONOME", "COMPOSE", "SHEET MUSIC", "CONCERT HALL"],
+      ["COSMONAUT", "TELESCOPE", "OBSERVE", "HYDROGEN", "OBSERVATORY"],
+      ["FLORIST", "TROWEL", "PRUNE", "COMPOST", "GREENHOUSE"],
+      ["PARAMEDIC", "SCALPEL", "DIAGNOSE", "SUTURES", "CLINIC"]
+    ],
+    missingCells: [
+      {row: 0, column: 0, accepted: ["MASON"]},
+      {row: 0, column: 2, accepted: ["DESIGN"]},
+      {row: 1, column: 1, accepted: ["METRONOME"]},
+      {row: 1, column: 3, accepted: ["SHEET MUSIC"]},
+      {row: 2, column: 0, accepted: ["COSMONAUT"]},
+      {row: 2, column: 1, accepted: ["TELESCOPE"]},
+      {row: 3, column: 2, accepted: ["PRUNE"]},
+      {row: 3, column: 4, accepted: ["GREENHOUSE"]},
+      {row: 4, column: 1, accepted: ["SCALPEL"]},
+      {row: 4, column: 3, accepted: ["SUTURES"]}
+    ]
   }
 ];
 
@@ -156,7 +179,8 @@ const puzzleBank = [
 // ==========================================
 
 const PUZZLE_START_DATE = "2026-12-31";
-const TEST_PUZZLE = "Day 6";
+const TEST_PUZZLE = "Day 7";
+const GAME_URL = "https://craniumteaser.github.io/Griddle/";
 
 function getSydneyDateString() {
   const parts = new Intl.DateTimeFormat("en-CA", {
@@ -178,13 +202,53 @@ function getDailyPuzzle() {
 
   const start = new Date(`${PUZZLE_START_DATE}T00:00:00Z`);
   const today = new Date(`${getSydneyDateString()}T00:00:00Z`);
-
   const day = Math.max(0, Math.floor((today - start) / 86400000));
 
   return puzzleBank[Math.min(day, puzzleBank.length - 1)];
 }
 
 const puzzle = getDailyPuzzle();
+
+// ==========================================
+// SCORING SETTINGS
+// ==========================================
+
+const STARTING_SCORE = 1000;
+const TIME_PENALTY_PER_SECOND = 0.25;
+const INCORRECT_GUESS_PENALTY = 20;
+const HINT_PENALTY = 40;
+
+const scoreTiers = [
+  {minimum: 950, name: "Grand Griddler"},
+  {minimum: 900, name: "Gridmaster General"},
+  {minimum: 800, name: "Gridmaster"},
+  {minimum: 700, name: "Gridling"},
+  {minimum: 550, name: "Griddy Geisha"},
+  {minimum: 0, name: "Gridlocked"}
+];
+
+function calculateScore() {
+  const timePenalty = elapsedSeconds * TIME_PENALTY_PER_SECOND;
+  const mistakePenalty = incorrectGuesses * INCORRECT_GUESS_PENALTY;
+  const hintPenalty = totalHints * HINT_PENALTY;
+
+  const rawScore =
+    STARTING_SCORE -
+    timePenalty -
+    mistakePenalty -
+    hintPenalty;
+
+  const finalScore = Math.max(0, Math.min(1000, Math.round(rawScore)));
+  const tier = scoreTiers.find(item => finalScore >= item.minimum);
+
+  return {
+    score: finalScore,
+    tier: tier.name,
+    timePenalty: Math.round(timePenalty),
+    mistakePenalty,
+    hintPenalty
+  };
+}
 
 // ==========================================
 // LOCAL DICTIONARY
@@ -218,7 +282,6 @@ async function loadDictionary() {
     }
 
     dictionaryReady = true;
-
     console.log(`Griddle dictionary loaded: ${dictionaryWords.size.toLocaleString()} words`);
 
   } catch (error) {
@@ -236,7 +299,11 @@ const dictionaryExceptions = new Set([
   "soprano", "teller", "ledger", "wicket", "birdie",
   "goggles", "radiation", "pirouette", "forecaster",
   "barometer", "spotlight", "costume", "skipper",
-  "harbour"
+  "harbour", "mason", "drafting table", "metronome",
+  "pianist", "cosmonaut", "telescope", "observatory",
+  "florist", "trowel", "compost", "paramedic",
+  "scalpel", "diagnose", "sutures", "hydrogen",
+  "concrete", "greenhouse", "sheet music"
 ]);
 
 // ==========================================
@@ -259,6 +326,10 @@ let elapsedSeconds = 0;
 let timerInterval = null;
 let timerStarted = false;
 let gameFinished = false;
+
+// ==========================================
+// DOM ELEMENTS
+// ==========================================
 
 const grid = document.getElementById("game-grid");
 const answerInput = document.getElementById("answer-input");
@@ -287,6 +358,46 @@ function formatTime(s) {
   return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 }
 
+// ==========================================
+// FREE STARTING LETTERS
+// ==========================================
+
+function getStartingLetterPosition(key, answerLength) {
+  let hash = 0;
+  const seed = `${puzzle.name}-${key}-griddle`;
+
+  for (let i = 0; i < seed.length; i++) {
+    hash = ((hash << 5) - hash) + seed.charCodeAt(i);
+    hash |= 0;
+  }
+
+  return Math.abs(hash) % answerLength;
+}
+
+function getStartingLetterPositions(key) {
+  const missing = puzzle.missingCells.find(
+    cell => cellKey(cell.row, cell.column) === key
+  );
+
+  if (!missing) return [];
+
+  const answer = getLetters(missing.accepted[0]);
+
+  return [getStartingLetterPosition(key, answer.length)];
+}
+
+function getAllLockedPositions(key) {
+  return new Set([
+    ...getStartingLetterPositions(key),
+    ...(hintProgress[key] || []),
+    ...getConfirmedGreenPositions(key)
+  ]);
+}
+
+// ==========================================
+// TIMER
+// ==========================================
+
 function startTimer() {
   if (timerStarted || gameFinished) return;
 
@@ -296,30 +407,21 @@ function startTimer() {
     elapsedSeconds++;
 
     const timer = document.getElementById("timer");
-
     if (timer) timer.textContent = formatTime(elapsedSeconds);
   }, 1000);
 }
 
-function applyPuzzleTheme() {
-  document.body.classList.remove(
-    "theme-sports",
-    "theme-music",
-    "theme-nature",
-    "theme-general",
-    "theme-discovery"
-  );
+// ==========================================
+// INTRODUCTION SCREEN
+// ==========================================
 
-  const themes = {
-    "Day 2": "theme-nature",
-    "Day 3": "theme-sports",
-    "Day 4": "theme-music",
-    "Day 5": "theme-discovery",
-    "Day 6": "theme-general"
-  };
-
-  document.body.classList.add(themes[puzzle.name] || "theme-general");
+function beginGame() {
+  document.getElementById("intro-screen").classList.add("hidden");
+  document.getElementById("game-screen").classList.remove("hidden");
+  answerInput.blur();
 }
+
+document.getElementById("start-button").addEventListener("click", beginGame);
 
 // ==========================================
 // ENTRY BOXES
@@ -349,7 +451,11 @@ function initialiseEntry() {
   const key = cellKey(selectedCell.row, selectedCell.column);
 
   entryLetters = Array(letters.length).fill("");
-  hintedPositions = new Set(hintProgress[key] || []);
+
+  hintedPositions = new Set([
+    ...getStartingLetterPositions(key),
+    ...(hintProgress[key] || [])
+  ]);
 
   const confirmedGreens = getConfirmedGreenPositions(key);
 
@@ -415,8 +521,6 @@ function syncEntryTiles() {
       hintedPositions.has(index) ||
       confirmedGreens.has(index);
 
-    // Set the complete class state in one operation.
-    // This prevents green/white styles from being alternated.
     tile.className = "entry-tile";
 
     if (letter) {
@@ -444,13 +548,14 @@ function addTypedCharacters(value) {
   const characters = value.toUpperCase().match(/[A-Z]/g) || [];
 
   for (const character of characters) {
+    const key = cellKey(selectedCell.row, selectedCell.column);
+    const confirmedGreens = getConfirmedGreenPositions(key);
+
     const emptyIndex = entryLetters.findIndex(
       (letter, index) =>
         !letter &&
         !hintedPositions.has(index) &&
-        !getConfirmedGreenPositions(
-          cellKey(selectedCell.row, selectedCell.column)
-        ).has(index)
+        !confirmedGreens.has(index)
     );
 
     if (emptyIndex === -1) break;
@@ -471,9 +576,48 @@ answerInput.addEventListener("input", () => {
   answerInput.value = "";
 });
 
+// ==========================================
+// KEYBOARD HANDLING
+// ==========================================
+
+// Handle Enter at document level during the capture phase.
+// This prevents the browser's default Enter behaviour before
+// other handlers can react to it or move the page.
+
+document.addEventListener("keydown", event => {
+  if (
+    event.key !== "Enter" ||
+    event.target !== answerInput
+  ) {
+    return;
+  }
+
+  event.preventDefault();
+  event.stopPropagation();
+  event.stopImmediatePropagation();
+
+  const currentScroll = window.scrollY;
+
+  submitAnswer();
+
+  window.scrollTo(0, currentScroll);
+
+  requestAnimationFrame(() => {
+    window.scrollTo(0, currentScroll);
+  });
+
+  setTimeout(() => {
+    window.scrollTo(0, currentScroll);
+  }, 0);
+}, true);
+
+// Backspace handling remains on the answer input.
+
 answerInput.addEventListener("keydown", event => {
   if (event.key === "Backspace") {
     event.preventDefault();
+
+    if (!selectedCell) return;
 
     const key = cellKey(selectedCell.row, selectedCell.column);
     const confirmedGreens = getConfirmedGreenPositions(key);
@@ -491,17 +635,11 @@ answerInput.addEventListener("keydown", event => {
 
     syncEntryTiles();
   }
-
-  if (event.key === "Enter") {
-    event.preventDefault();
-    submitAnswer();
-  }
 });
 
-document.getElementById("guess-entry").addEventListener(
-  "click",
-  () => answerInput.focus()
-);
+document.getElementById("guess-entry").addEventListener("click", () => {
+  answerInput.focus({preventScroll: true});
+});
 
 // ==========================================
 // WORDLE TILES
@@ -591,17 +729,31 @@ function evaluateGuess(answer, guess) {
 
 function fitGuessTiles(cell, answer) {
   const letters = getLetters(answer).length;
+  const words = answer.trim().split(/\s+/).filter(Boolean).length;
 
-  if (!letters) return;
+  if (!letters || !words) return;
 
-  const availableWidth = cell.clientWidth - 12;
-  const totalGaps = (letters - 1) * 2;
+  const availableWidth = cell.clientWidth - 14;
 
-  const calculatedWidth = (availableWidth - totalGaps) / letters;
+  const letterGaps = Math.max(0, letters - words) * 2;
+  const wordGaps = Math.max(0, words - 1) * 5;
 
-  const tileWidth = Math.max(6, Math.min(32, calculatedWidth));
+  const totalGapWidth = letterGaps + wordGaps;
 
-  cell.style.setProperty("--guess-tile-size", `${tileWidth}px`);
+  const calculatedWidth =
+    (availableWidth - totalGapWidth) / letters;
+
+  // Keep tiles large enough to remain readable.
+  // The wider grid provides more room for longer answers.
+  const tileWidth = Math.max(
+    10,
+    Math.min(38, calculatedWidth)
+  );
+
+  cell.style.setProperty(
+    "--guess-tile-size",
+    `${tileWidth}px`
+  );
 }
 
 // ==========================================
@@ -637,16 +789,17 @@ function renderCellContent(cell, r, c) {
     const answer = getMissingCell(r, c).accepted[0];
     const answerLetters = getLetters(answer);
 
-    const revealed = hintProgress[key] || [];
+    const revealed = [
+      ...getStartingLetterPositions(key),
+      ...(hintProgress[key] || [])
+    ];
+
     const saved = latestFeedback[key];
 
     if (saved) {
-      // Start with the previous guess and its Wordle feedback.
       const displayLetters = getLetters(saved.guess).split("");
       const displayStates = [...saved.result];
 
-      // Overlay every hinted letter on top of that feedback.
-      // Hints always show the actual answer letter in green.
       revealed.forEach(index => {
         displayLetters[index] = answerLetters[index];
         displayStates[index] = "green";
@@ -661,9 +814,7 @@ function renderCellContent(cell, r, c) {
       );
 
     } else {
-      cell.appendChild(
-        createHintDisplay(answer, revealed)
-      );
+      cell.appendChild(createHintDisplay(answer, revealed));
     }
 
   } else {
@@ -677,12 +828,19 @@ function renderCellContent(cell, r, c) {
   }
 }
 
+// ==========================================
+// GRID TEXT SIZING
+// ==========================================
+
 function fitCellText(cell) {
   const text = cell.querySelector(".cell-answer");
 
   if (!text) return;
 
-  let size = 17;
+  // Start with a readable font size.
+  // Only reduce it slightly for exceptionally long answers.
+  let size = 16;
+
   text.style.fontSize = `${size}px`;
 
   while (
@@ -690,12 +848,16 @@ function fitCellText(cell) {
       text.scrollWidth > cell.clientWidth - 12 ||
       text.scrollHeight > cell.clientHeight - 12
     ) &&
-    size > 8
+    size > 12
   ) {
-    size -= .5;
+    size -= 0.5;
     text.style.fontSize = `${size}px`;
   }
 }
+
+// ==========================================
+// GRID RENDERING
+// ==========================================
 
 function renderGrid() {
   grid.innerHTML = "";
@@ -779,7 +941,7 @@ function selectCell(row, column) {
   showCurrentHint();
   renderGrid();
 
-  answerInput.focus();
+  answerInput.focus({preventScroll: true});
 }
 
 // ==========================================
@@ -793,8 +955,8 @@ function showCurrentHint() {
   const revealed = hintProgress[key] || [];
 
   hintDisplay.textContent = revealed.length
-    ? `${revealed.length} letter${revealed.length === 1 ? "" : "s"} revealed`
-    : "";
+    ? `${revealed.length} additional hint letter${revealed.length === 1 ? "" : "s"} revealed`
+    : "One free starting letter provided";
 }
 
 function useHint() {
@@ -814,13 +976,10 @@ function useHint() {
 
   hintProgress[key] ??= [];
 
-  const confirmedGreens = getConfirmedGreenPositions(key);
+  const lockedPositions = getAllLockedPositions(key);
 
   const remaining = letters.split("").map((_, i) => i).filter(i => {
-    const alreadyHinted = hintProgress[key].includes(i);
-    const alreadyGreen = confirmedGreens.has(i);
-
-    return !alreadyHinted && !alreadyGreen;
+    return !lockedPositions.has(i);
   });
 
   if (!remaining.length) {
@@ -838,15 +997,14 @@ function useHint() {
   totalHints++;
   document.getElementById("hints-used").textContent = totalHints;
 
-  // Update the entry window and grid immediately.
   syncEntryTiles();
   renderGrid();
   showCurrentHint();
 
-  feedback.textContent = "A letter has been revealed in the square.";
-  feedback.style.color = "#2859a8";
+  feedback.textContent = "An additional letter has been revealed.";
+  feedback.style.color = "#238f83";
 
-  answerInput.focus();
+  answerInput.focus({preventScroll: true});
 }
 
 // ==========================================
@@ -945,7 +1103,7 @@ function submitAnswer() {
     hintDisplay.textContent = "";
 
     feedback.textContent = "Correct!";
-    feedback.style.color = "#258044";
+    feedback.style.color = "#238f83";
 
     renderGrid();
 
@@ -971,10 +1129,7 @@ function submitAnswer() {
       result: evaluateGuess(correct, guess)
     };
 
-    // Reinitialise the entry so confirmed green letters are locked
-    // and all other positions are ready for another attempt.
     initialiseEntry();
-
     renderGrid();
 
     const tiles = grid
@@ -988,8 +1143,6 @@ function submitAnswer() {
 
     feedback.textContent = "Not quite. Try another word.";
     feedback.style.color = "#b33a3a";
-
-    answerInput.focus();
   }
 }
 
@@ -1006,7 +1159,6 @@ function getDailyStreak() {
   const yesterday = yesterdayDate.toISOString().slice(0, 10);
 
   const last = localStorage.getItem("griddleLastCompleted");
-
   let streak = Number(localStorage.getItem("griddleStreak")) || 0;
 
   if (last === today) return streak;
@@ -1023,6 +1175,65 @@ function getDailyStreak() {
   return streak;
 }
 
+// ==========================================
+// SHARE RESULT
+// ==========================================
+
+function createShareText(scoreData) {
+  return [
+    `GRIDDLE — ${puzzle.name.toUpperCase()}`,
+    "",
+    scoreData.tier.toUpperCase(),
+    `${scoreData.score} / 1,000 POINTS`,
+    "",
+    `⏱ ${formatTime(elapsedSeconds)}`,
+    `❌ ${incorrectGuesses} incorrect guesses`,
+    `💡 ${totalHints} hints`,
+    "",
+    "Can you beat my score?",
+    GAME_URL
+  ].join("\n");
+}
+
+async function shareResult() {
+  const scoreData = calculateScore();
+  const shareText = createShareText(scoreData);
+  const shareFeedback = document.getElementById("share-feedback");
+
+  shareFeedback.textContent = "";
+
+  if (navigator.share) {
+    try {
+      await navigator.share({
+        title: "My Griddle result",
+        text: shareText,
+        url: GAME_URL
+      });
+
+      shareFeedback.textContent = "Ready to share!";
+
+    } catch (error) {
+      if (error.name !== "AbortError") {
+        shareFeedback.textContent = "Sharing wasn't available. Try copying instead.";
+      }
+    }
+
+    return;
+  }
+
+  try {
+    await navigator.clipboard.writeText(shareText);
+    shareFeedback.textContent = "Result copied! Ready to paste and share.";
+
+  } catch (error) {
+    shareFeedback.textContent = "Couldn't copy automatically. Please try again.";
+  }
+}
+
+// ==========================================
+// FINISH PUZZLE
+// ==========================================
+
 function finishPuzzle() {
   if (gameFinished) return;
 
@@ -1030,12 +1241,30 @@ function finishPuzzle() {
   clearInterval(timerInterval);
 
   const streak = getDailyStreak();
+  const scoreData = calculateScore();
 
   document.getElementById("final-time").textContent = formatTime(elapsedSeconds);
   document.getElementById("final-guesses").textContent = totalGuesses;
   document.getElementById("final-incorrect").textContent = incorrectGuesses;
   document.getElementById("final-hints").textContent = totalHints;
-  document.getElementById("streak").textContent = `${streak} ${streak === 1 ? "day" : "days"}`;
+
+  document.getElementById("streak").textContent =
+    `${streak} ${streak === 1 ? "day" : "days"}`;
+
+  document.getElementById("final-tier").textContent =
+    scoreData.tier.toUpperCase();
+
+  document.getElementById("final-score").textContent =
+    scoreData.score;
+
+  document.getElementById("time-penalty").textContent =
+    `−${scoreData.timePenalty}`;
+
+  document.getElementById("mistake-penalty").textContent =
+    `−${scoreData.mistakePenalty}`;
+
+  document.getElementById("hint-penalty").textContent =
+    `−${scoreData.hintPenalty}`;
 
   document.getElementById("victory-message").textContent =
     totalHints === 0 && incorrectGuesses === 0
@@ -1044,9 +1273,7 @@ function finishPuzzle() {
         ? "Brilliant work. Not a single hint needed!"
         : "Another day, another grid conquered.";
 
-  document.getElementById("grid-container").classList.add("hidden");
-  document.getElementById("answer-panel").classList.add("hidden");
-  document.querySelector(".game-info").classList.add("hidden");
+  document.getElementById("game-screen").classList.add("hidden");
 
   const screen = document.getElementById("victory-screen");
 
@@ -1064,7 +1291,7 @@ function finishPuzzle() {
 
 document.getElementById("submit-answer").addEventListener("click", submitAnswer);
 document.getElementById("hint-button").addEventListener("click", useHint);
+document.getElementById("share-button").addEventListener("click", shareResult);
 
-applyPuzzleTheme();
 renderGrid();
 loadDictionary();
